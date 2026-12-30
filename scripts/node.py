@@ -2,7 +2,7 @@ r"""校园网计算从机小工具：按计算机名找三台从机，检查连�
 
 只用 Python 标准库（3.8+），靠系统自带的 ssh / scp。
 用之前（部署，详见 SKILL.md）：
-  1. 私钥放到 ~/.ssh/（找 sjh 私下要，每人一把：wb_nodes、fpk_nodes。不要改文件名，不要放进任何仓库）
+  1. 私钥放到 ~/.ssh/（找 sjh 私下要，每人一把：wb_nodes、fpk_nodes、wyn_nodes。不要改文件名，不要放进任何仓库）
   2. python node.py refresh            按计算机名找到从机 IP，写进 ~/.ssh/config
   3. python node.py check              逐台检查能不能接通
   4. python node.py roots              看每台建议的文件保存地址；确认后
@@ -31,7 +31,6 @@ journal 里用 model/a.cas.h5、results/b.dat.h5 这样的相对路径。
   python node.py stop n5950x 项目/任务            结束该任务的全部进程
 """
 import argparse
-import base64
 import getpass
 import ipaddress
 import json
@@ -42,7 +41,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-USERS = ("wb", "fpk")   # 每人一把私钥 ~/.ssh/<名字>_nodes，本机有哪一把就按谁算
+USERS = ("wb", "fpk", "wyn")   # 每人一把私钥 ~/.ssh/<名字>_nodes，本机有哪一把就按谁算
 ME = next((u for u in USERS if (Path.home() / ".ssh" / f"{u}_nodes").exists()), USERS[0])
 KEY = Path.home() / ".ssh" / f"{ME}_nodes"
 SSH_CONFIG = Path.home() / ".ssh" / "config"
@@ -55,15 +54,18 @@ DEFAULT_PROJECT = "未分类"
 NODES = {
     # 有别人的程序时会占掉一部分 CPU，派任务前先 info 看占用
     "n5950x": dict(host="DESKTOP-1E0VORE", user="Admin", cores=16, prio="normal", suggest=rf"C:\Users\Admin\Desktop\{ME.upper()}",
-                   version="2024 R1", fluent=r"C:\ANSYS\2024 R1\v241\fluent\ntbin\win64\fluent.exe", ip="172.24.95.50"),
+                   version="2024 R1", fluent=r"C:\ANSYS\2024 R1\v241\fluent\ntbin\win64\fluent.exe", ip="172.24.80.101"),
     # 里面那台。有别人的 DMol3 以 Idle 优先级占满 24 核。约定：只用 idle 优先级，和它平分，不要用 below/normal 去抢
     "limian": dict(host="DESKTOP-POHVFB3", user="Administrator", cores=24, prio="idle", suggest=rf"E:\{ME.upper()}",
-                   version="2024 R1", fluent=r"D:\ANSYS2024\ANSYS Inc\v241\fluent\ntbin\win64\fluent.exe", ip="172.24.88.190"),
+                   version="2024 R1", fluent=r"D:\ANSYS2024\ANSYS Inc\v241\fluent\ntbin\win64\fluent.exe", ip="172.24.84.95"),
     # 门口那台。也有别人的 DMol3（2026-11-01 是 Normal 优先级）和虚拟机，这台约定用 normal。Fluent 是 2022 R1，打不开 2024 R1 存的 case
     "menkou": dict(host="DESKTOP-2HU6S6M", user="Administrator", cores=24, prio="normal", suggest=rf"E:\{ME.upper()}",
-                   version="2022 R1", fluent=r"D:\Program Files\ANSYS Inc\v221\fluent\ntbin\win64\fluent.exe", ip="172.24.93.135"),
+                   version="2022 R1", fluent=r"D:\Program Files\ANSYS Inc\v221\fluent\ntbin\win64\fluent.exe", ip="172.24.87.20"),
 }
-# ip 是 2026-11-01 的地址，只在按计算机名解析不到、~/.ssh/config 里也没有时兜底用
+# ip 是 2026-12-30 的地址，只在按计算机名解析不到、~/.ssh/config 里也没有时兜底用
+# 2026-12-30：menkou 的 E 盘只剩 3 GB，limian 的 E 盘剩 58 GB，新加的人建议放到空间多的盘
+for _node, _path in {"wyn": {"limian": r"D:\WYN", "menkou": r"C:\WYN"}}.get(ME, {}).items():
+    NODES[_node]["suggest"] = _path
 
 # 读日志末尾：共享读（Fluent 正在写也能读），先按 UTF-8 解码，不行再按系统编码（GBK）
 PS_TAIL = """
@@ -184,12 +186,11 @@ def check():
 
 
 def ps(node, script, check=True):
-    """在从机上执行一段 PowerShell，返回 UTF-8 文本输出。"""
+    """在从机上执行一段 PowerShell，返回 UTF-8 文本输出。
+    三台的默认 shell 就是 PowerShell，脚本直接当命令发过去。不用 -EncodedCommand：limian 上会卡住约 30 秒后断开（2026-12-30）。"""
     script = ("[Console]::OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'\n"
               + script)
-    b64 = base64.b64encode(script.encode("utf-16-le")).decode()
-    r = subprocess.run(["ssh", node, f"powershell -NoProfile -NonInteractive -EncodedCommand {b64}"],
-                       capture_output=True)
+    r = subprocess.run(["ssh", node, script], capture_output=True)
     out = r.stdout.decode("utf-8", "replace")
     err = r.stderr.decode("utf-8", "replace").strip()
     if check and r.returncode != 0:

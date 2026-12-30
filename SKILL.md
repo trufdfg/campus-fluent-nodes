@@ -20,7 +20,7 @@ description: 通过 SSH 使用校园网内的三台计算从机（n5950x、limia
 按顺序做，每一步确认结果再做下一步。目标是让三台都能接通，并且每台的文件保存地址都由用户确认过。
 
 1. **检查环境。** 运行 `python --version`（要 3.8 或更高）和 `ssh -V`（要能显示版本号）。没有 ssh 的话，让用户在"设置 > 系统 > 可选功能"里装上"OpenSSH 客户端"。
-2. **放好私钥。** sjh 给每人一把私钥，文件名是 `<名字>_nodes`（`wb_nodes`、`fpk_nodes`，没有扩展名），`node.py` 按 `%USERPROFILE%\.ssh\` 里有哪一把来判断使用者是谁。确认它在这个文件夹里，不在就请用户把 sjh 私下发的文件放进去，不要改文件名：
+2. **放好私钥。** sjh 给每人一把私钥，文件名是 `<名字>_nodes`（`wb_nodes`、`fpk_nodes`、`wyn_nodes`，没有扩展名），`node.py` 按 `%USERPROFILE%\.ssh\` 里有哪一把来判断使用者是谁。确认它在这个文件夹里，不在就请用户把 sjh 私下发的文件放进去，不要改文件名：
    ```powershell
    New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh" | Out-Null
    Copy-Item "<用户存放私钥的位置>\<名字>_nodes" "$env:USERPROFILE\.ssh\"
@@ -34,8 +34,8 @@ description: 通过 SSH 使用校园网内的三台计算从机（n5950x、limia
 5. **确认每台的文件保存地址。** 运行 `python node.py roots`，它会列出每台建议的文件夹、是否已经存在、里面有多少项、所在盘还剩多少空间。**逐台问用户**（有提问工具就用提问工具，每台一个问题）：用建议的地址，还是换一个。问的时候把 `roots` 列出的情况一起告诉用户。用户确认后逐台写入：
    ```powershell
    python node.py roots --set n5950x "C:\Users\Admin\Desktop\<名字>"
-   python node.py roots --set limian "E:\<名字>"
-   python node.py roots --set menkou "E:\<名字>"
+   python node.py roots --set limian "<roots 建议的地址>"
+   python node.py roots --set menkou "<roots 建议的地址>"
    ```
    引号里换成用户确认的路径。设置保存在 `%USERPROFILE%\.campus_nodes.json`。三台都设好之前，`push`、`fluent`、`status` 等命令会拒绝执行。不能选 sjh 文件夹，也不要选别人的文件夹。
 6. **收尾：** 运行 `python node.py info`，把三台的 CPU、内存、磁盘情况告诉用户，部署完成。

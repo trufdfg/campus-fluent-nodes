@@ -2,7 +2,7 @@
 
 一个 Claude Code / Codex skill：在自己的电脑上，通过 SSH 使用校园网里的三台 Windows 计算从机（`n5950x`、`limian`、`menkou`）跑 Fluent 或其他软件。功能包括检查连通、传文件、后台开算、查看和停止任务、取回结果。
 
-**本仓库不含任何密钥或密码。** 登录从机用的私钥每人一把（`wb_nodes`、`fpk_nodes`），由 sjh 单独发给你，不要提交到任何仓库。
+**本仓库不含任何密钥或密码。** 登录从机用的私钥每人一把（`wb_nodes`、`fpk_nodes`、`wyn_nodes`），由 sjh 单独发给你，不要提交到任何仓库。
 
 ## 安装
 
